@@ -30,7 +30,7 @@ export const Projects = () => {
 
             {projects?.map((project) => {
                 const href = `/workspaces/${workspaceId}/projects/${project.id}`;
-                const isActive = pathname === href;
+                const isActive = pathname === href || pathname.startsWith(`${href}/`);
 
                 return (
                     <Link
@@ -40,7 +40,7 @@ export const Projects = () => {
                         <div className={cn(
                             "flex items-center gap-2 p-2 rounded-md hover:opacity-75 transition cursor-pointer text-neutral-500", 
                             isActive && "bg-white shadow-sm hover:opacity-100 text-primary")}>
-                                <ProjectAvatar name={project.name} />
+                                <ProjectAvatar name={project.name} imageUrl={project.imageUrl} />
                             <span className="truncate text-sm">{project.name}</span>
                         </div>
                     </Link>

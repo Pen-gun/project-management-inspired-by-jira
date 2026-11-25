@@ -1,6 +1,7 @@
 import { DashboardCard } from "@/features/auth/components/dash-board-card"
 import Link from "next/link"
 import { MobileSidebar } from "./mobile-sidebar"
+import { NavbarTitle } from "./navbar-title"
 
 type NavLink = {
     label: string
@@ -25,9 +26,7 @@ export const Navbar = () => {
                             {link.label}
                         </Link>
                     ))}
-                    <p className="text-muted-foreground text-sm">
-                        Welcome to Home
-                    </p>
+                    <NavbarTitle />
                 </div>
                 <MobileSidebar />
                 <DashboardCard />
