@@ -36,6 +36,7 @@ const app = new Hono()
                         select: {
                             fullName: true,
                             email: true,
+                            profileImageUrl: true,
                         },
                     },
                 },
@@ -47,6 +48,7 @@ const app = new Hono()
                 role: workspaceMember.role,
                 fullName: workspaceMember.user.fullName,
                 email: workspaceMember.user.email,
+                profileImageUrl: workspaceMember.user.profileImageUrl,
             }));
 
             return c.json({
