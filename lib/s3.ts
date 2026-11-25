@@ -6,6 +6,8 @@ import {
 } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 
+import { ALLOWED_IMAGE_TYPES, type AllowedImageType } from '@/features/uploads/constants';
+
 const s3Client = new S3Client({
   region: process.env.AWS_REGION!,
   credentials: {
@@ -72,12 +74,28 @@ export const getPresignedDownloadUrl = async (
   return await getSignedUrl(s3Client, command, { expiresIn });
 };
 
+
 export const generateS3Key = (
   type: 'profile' | 'project',
   userId: string,
-  filename: string
+  contentType: AllowedImageType
 ): string => {
-  const timestamp = Date.now();
-  const extension = filename.split('.').pop();
-  return `${type}/${userId}/${timestamp}.${extension}`;
+  return `${type}/${userId}/${Date.now()}.${ALLOWED_IMAGE_TYPES[contentType]}`;
+};
+
+const escapeRegExp = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/**
+ * True only for keys this server could have generated for this user and upload type.
+ * The confirm step receives the key from the client, so it must never be trusted as-is:
+ * otherwise a user could attach (and later delete) another user's object.
+ */
+export const isOwnedUploadKey = (
+  key: string,
+  type: 'profile' | 'project',
+  userId: string
+): boolean => {
+  const extensions = Object.values(ALLOWED_IMAGE_TYPES).join('|');
+  const pattern = new RegExp(`^${type}/${escapeRegExp(userId)}/\\d{13}\\.(?:${extensions})$`);
+  return pattern.test(key);
 };

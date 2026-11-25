@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { useUploadImage } from '../api/use-upload-image';
 import { useDeleteImage } from '../api/use-delete-image';
 import { cn } from '@/lib/utils';
+import { ACCEPTED_IMAGE_TYPES, isAllowedImageType } from '../constants';
 
 interface ImageUploadProps {
   currentImageUrl?: string | null;
@@ -43,8 +44,8 @@ export function ImageUpload({
     if (!file) return;
 
     // Validate file type
-    if (!file.type.startsWith('image/')) {
-      alert('Please select an image file');
+    if (!isAllowedImageType(file.type)) {
+      alert('Please select a PNG, JPEG, WebP or GIF image');
       return;
     }
 
@@ -153,7 +154,7 @@ export function ImageUpload({
       <input
         ref={fileInputRef}
         type="file"
-        accept="image/*"
+        accept={ACCEPTED_IMAGE_TYPES.join(",")}
         onChange={handleFileChange}
         disabled={isLoading}
         className="hidden"
