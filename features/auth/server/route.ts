@@ -5,6 +5,7 @@ import { prisma } from '@/lib/prismaHelper'
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie'
 import { AUTH_COOKIE_NAME } from '../constant'
 import { sessionMiddleware} from '@/lib/session-middelware'
+import { hashPassword, verifyAgainstDummy, verifyPassword } from '@/lib/password'
 
 
 const app = new Hono()
@@ -16,12 +17,22 @@ const app = new Hono()
                 where: { email },
             });
             if (!user) {
+                // Spend the same time as a real check so response timing doesn't reveal which emails exist.
+                await verifyAgainstDummy(password);
                 console.log("Login failed: User not found for email:", email);
                 return c.json({ error: "Invalid email or password" }, 401);
             }
-            if (user.password !== password) {
+            const { ok, needsRehash } = await verifyPassword(password, user.password);
+            if (!ok) {
                 console.log("Login failed: Incorrect password for email:", email);
                 return c.json({ error: "Invalid email or password" }, 401);
+            }
+            if (needsRehash) {
+                // Upgrades legacy plaintext (or outdated-parameter) passwords on successful login.
+                await prisma.user.update({
+                    where: { id: user.id },
+                    data: { password: await hashPassword(password) },
+                });
             }
             console.log("Received login request with email:", email);
             const Token = await prisma.session.create({
@@ -50,7 +61,7 @@ const app = new Hono()
                 const user = await prisma.user.create({
                     data: {
                         email,
-                        password,
+                        password: await hashPassword(password),
                         onBoardingCompleted: false,
                     }
                 });
