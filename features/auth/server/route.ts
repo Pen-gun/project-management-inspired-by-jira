@@ -41,13 +41,11 @@ const app = new Hono()
                 // Spend the same time as a real check so response timing doesn't reveal which emails exist.
                 await verifyAgainstDummy(password);
                 loginFailuresByEmail.hit(emailKey);
-                console.log("Login failed: User not found for email:", email);
                 return c.json({ error: "Invalid email or password" }, 401);
             }
             const { ok, needsRehash } = await verifyPassword(password, user.password);
             if (!ok) {
                 loginFailuresByEmail.hit(emailKey);
-                console.log("Login failed: Incorrect password for email:", email);
                 return c.json({ error: "Invalid email or password" }, 401);
             }
             loginFailuresByEmail.reset(emailKey);
@@ -58,7 +56,6 @@ const app = new Hono()
                     data: { password: await hashPassword(password) },
                 });
             }
-            console.log("Received login request with email:", email);
             const Token = await prisma.session.create({
                 data: {
                     userId: user.id,
@@ -110,7 +107,6 @@ const app = new Hono()
                 });
 
                 const { password: _password, ...safeUser } = user;
-                console.log("Received registration request with email:", email);
                 return c.json(safeUser, 201);
             } catch (error) {
                 console.error("Registration error:", error);
