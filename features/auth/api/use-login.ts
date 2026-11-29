@@ -24,6 +24,11 @@ export const useLogin = () => {
         return Promise.reject({ message: "Invalid email or password" });
       }
 
+      if (response.status === 429) {
+        const message = (data as { error?: string } | null)?.error;
+        return Promise.reject({ message: message ?? "Too many attempts. Please try again later." });
+      }
+
       if (response.status < 200 || response.status >= 300) {
         return Promise.reject({ message: "Login failed. Please try again later." });
       }

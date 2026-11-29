@@ -11,6 +11,7 @@ import {
   getPresignedUploadUrl,
   generateS3Key,
   deleteFromS3,
+  isOwnedUploadKey,
 } from '@/lib/s3';
 import { prisma } from '@/lib/prismaHelper';
 
@@ -21,15 +22,11 @@ const app = new Hono()
     zValidator('json', presignedUrlRequestSchema),
     async (c) => {
       const user = c.get('user');
-      const { type, filename, contentType } = c.req.valid('json');
+      // contentType is restricted to raster image types by the schema.
+      const { type, contentType } = c.req.valid('json');
 
-      // Validate file type
-      if (!contentType.startsWith('image/')) {
-        return c.json({ error: 'Only image files are allowed' }, 400);
-      }
-
-      // Generate unique S3 key
-      const key = generateS3Key(type, user.id, filename);
+      // Generate unique S3 key under the caller's own prefix
+      const key = generateS3Key(type, user.id, contentType);
 
       // Get presigned URL for upload
       const presignedUrl = await getPresignedUploadUrl(key, contentType);
@@ -48,6 +45,14 @@ const app = new Hono()
     async (c) => {
       const user = c.get('user');
       const { key, type, entityId } = c.req.valid('json');
+
+      // The key comes from the client: only accept one issued to this user for this type.
+      if (!isOwnedUploadKey(key, type, user.id)) {
+        return c.json({ error: 'Invalid upload key' }, 400);
+      }
+      if (type === 'project' && !entityId) {
+        return c.json({ error: 'entityId is required for project images' }, 400);
+      }
 
       // Use our proxy API instead of direct S3 URL
       const url = `${process.env.NEXT_PUBLIC_API_URL}/api/images/${key}`;

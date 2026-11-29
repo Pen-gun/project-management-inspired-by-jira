@@ -47,7 +47,9 @@ export const Navigation = () => {
         <ul className="flex flex-col gap-y-1">
             {route.map((item) => {
                 const fullHref = getWorkspaceHref(item.href);
-                const isActive = pathname === fullHref;
+                const isActive = item.href === ""
+                    ? pathname === fullHref
+                    : pathname === fullHref || pathname.startsWith(`${fullHref}/`);
                 const Icon = isActive ? item.activeIcon : item.icon;
 
                 return (

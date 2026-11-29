@@ -6,6 +6,8 @@ import members from '@/features/members/server/route'
 import workspace from '@/features/workspaces/server/route'
 import projects from '@/features/projects/server/route'
 import uploads from '@/features/uploads/server/route'
+import tasks from '@/features/tasks/server/route'
+import comments from '@/features/comments/server/route'
 import { registerOpenApiDocs } from '../openapi'
 
 const app = new Hono().basePath('/api')
@@ -17,6 +19,8 @@ const routes = app
     .route('/workspaces', workspace)
     .route('/projects', projects)
     .route('/uploads', uploads)
+    .route('/tasks', tasks)
+    .route('/comments', comments)
 export type AppType = typeof routes;
 
 export const GET = handle(app)

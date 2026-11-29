@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { client } from '@/lib/rcp';
 import { toast } from 'sonner';
+import type { AllowedImageType } from '../constants';
 
 type UploadImageParams = {
   file: File;
@@ -18,13 +19,15 @@ export const useUploadImage = () => {
         json: {
           type,
           filename: file.name,
-          contentType: file.type,
+          // The server validates this against its allowlist and rejects anything else.
+          contentType: file.type as AllowedImageType,
           entityId,
         },
       });
 
       if (!presignedResponse.ok) {
-        throw new Error('Failed to get upload URL');
+        const body = (await presignedResponse.json().catch(() => null)) as { error?: unknown } | null;
+        throw new Error(typeof body?.error === 'string' ? body.error : 'Failed to get upload URL');
       }
 
       const { presignedUrl, key, uploadUrl } = await presignedResponse.json();
@@ -62,6 +65,8 @@ export const useUploadImage = () => {
       queryClient.invalidateQueries({ queryKey: ['dashboard'] });
       queryClient.invalidateQueries({ queryKey: ['current-user'] });
       queryClient.invalidateQueries({ queryKey: ['projects'] });
+      queryClient.invalidateQueries({ queryKey: ['Projects'] });
+      queryClient.invalidateQueries({ queryKey: ['tasks'] });
     },
     onError: (error) => {
       toast.error('Failed to upload image');

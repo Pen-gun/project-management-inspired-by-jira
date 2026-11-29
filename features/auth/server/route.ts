@@ -5,6 +5,16 @@ import { prisma } from '@/lib/prismaHelper'
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie'
 import { AUTH_COOKIE_NAME } from '../constant'
 import { sessionMiddleware} from '@/lib/session-middelware'
+import { hashPassword, verifyAgainstDummy, verifyPassword } from '@/lib/password'
+import { createRateLimiter, getClientIp, tooManyRequests } from '@/lib/rate-limit'
+
+const FIFTEEN_MINUTES = 15 * 60 * 1000
+// Failed logins per account: stops targeted password guessing regardless of source IP.
+const loginFailuresByEmail = createRateLimiter({ limit: 5, windowMs: FIFTEEN_MINUTES })
+// All login attempts per IP: slows credential stuffing across many accounts.
+const loginAttemptsByIp = createRateLimiter({ limit: 30, windowMs: FIFTEEN_MINUTES })
+// Sign-ups per IP: limits automated account creation.
+const registrationsByIp = createRateLimiter({ limit: 10, windowMs: 60 * 60 * 1000 })
 
 
 const app = new Hono()
@@ -12,18 +22,40 @@ const app = new Hono()
         zValidator("json", signInFormSchema),
         async (c) => {
             const { email, password } = c.req.valid("json");
+            const ip = getClientIp(c);
+            const emailKey = email.trim().toLowerCase();
+
+            const retryAfter = Math.max(
+                loginAttemptsByIp.retryAfter(ip),
+                loginFailuresByEmail.retryAfter(emailKey),
+            );
+            if (retryAfter > 0) {
+                return tooManyRequests(c, retryAfter);
+            }
+            loginAttemptsByIp.hit(ip);
+
             const user = await prisma.user.findUnique({
                 where: { email },
             });
             if (!user) {
-                console.log("Login failed: User not found for email:", email);
+                // Spend the same time as a real check so response timing doesn't reveal which emails exist.
+                await verifyAgainstDummy(password);
+                loginFailuresByEmail.hit(emailKey);
                 return c.json({ error: "Invalid email or password" }, 401);
             }
-            if (user.password !== password) {
-                console.log("Login failed: Incorrect password for email:", email);
+            const { ok, needsRehash } = await verifyPassword(password, user.password);
+            if (!ok) {
+                loginFailuresByEmail.hit(emailKey);
                 return c.json({ error: "Invalid email or password" }, 401);
             }
-            console.log("Received login request with email:", email);
+            loginFailuresByEmail.reset(emailKey);
+            if (needsRehash) {
+                // Upgrades legacy plaintext (or outdated-parameter) passwords on successful login.
+                await prisma.user.update({
+                    where: { id: user.id },
+                    data: { password: await hashPassword(password) },
+                });
+            }
             const Token = await prisma.session.create({
                 data: {
                     userId: user.id,
@@ -46,11 +78,17 @@ const app = new Hono()
         zValidator("json", signUpFormSchema),
         async (c) => {
             const { email, password } = c.req.valid("json");
+            const ip = getClientIp(c);
+            const retryAfter = registrationsByIp.retryAfter(ip);
+            if (retryAfter > 0) {
+                return tooManyRequests(c, retryAfter);
+            }
+            registrationsByIp.hit(ip);
             try {
                 const user = await prisma.user.create({
                     data: {
                         email,
-                        password,
+                        password: await hashPassword(password),
                         onBoardingCompleted: false,
                     }
                 });
@@ -69,7 +107,6 @@ const app = new Hono()
                 });
 
                 const { password: _password, ...safeUser } = user;
-                console.log("Received registration request with email:", email);
                 return c.json(safeUser, 201);
             } catch (error) {
                 console.error("Registration error:", error);
