@@ -46,21 +46,3 @@ yarn-error.log*
 next-env.d.ts
 
 /generated/prisma
-
-#ebuild
-node_modules
-.next
-out
-build
-dist
-coverage
-.git
-.gitignore
-*.log
-.DS_Store
-*.pem
-.env*
-.vercel
-*.tsbuildinfo
-next-env.d.ts
-generated/prisma
